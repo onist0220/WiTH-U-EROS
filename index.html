@@ -1721,5 +1721,343 @@ document.getElementById('importFile').addEventListener('change', async e => {
   renderAll();
 })();
 </script>
+<script>
+(function () {
+  const PLATFORMS_FALLBACK = ['小红书','闲鱼','微店','淘宝','微博','其他'];
+
+  function injectBtn() {
+    const controls = document.querySelector('.top-controls');
+    if (!controls || document.getElementById('smartParseBtn')) return;
+    const btn = document.createElement('button');
+    btn.id = 'smartParseBtn';
+    btn.className = 'top-btn';
+    btn.textContent = '文段/表格识别';
+    controls.insertBefore(btn, controls.firstChild);
+    btn.onclick = openSmartParseModal;
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', injectBtn);
+  } else {
+    injectBtn();
+  }
+
+  function esc(s) {
+    if (typeof escapeHtml === 'function') return escapeHtml(s);
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function parseSmartText(text) {
+    const plats = (typeof PLATFORMS !== 'undefined') ? PLATFORMS : PLATFORMS_FALLBACK;
+    const lines = text.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+    if (!lines.length) return [];
+    const rawItems = [];
+
+    const HEAD_MAP = [
+      { field: 'name', keys: ['名称','项目','项目名称','名字','昵称','id','ID'] },
+      { field: 'former', keys: ['曾用名','原名','旧名','曾用名/别名','别名'] },
+      { field: 'category', keys: ['类别','分类','二级类别','所属类别','栏目','分类/栏目','二级分类'] },
+      { field: 'subdivision', keys: ['细分','具体细分','细分领域','具体分类'] },
+      { field: 'platform', keys: ['平台','平台信息','平台/联系方式','联系方式'] },
+      { field: 'dispute', keys: ['争议','争议内容','黑名单','雷点','争议/雷点','问题'] },
+      { field: 'note', keys: ['备注','说明','其他信息','备注信息'] }
+    ];
+    function matchHeader(h) {
+      const hs = String(h || '').trim().toLowerCase();
+      for (const m of HEAD_MAP) {
+        if (m.keys.some(k => hs === k.toLowerCase() || hs.includes(k.toLowerCase()))) return m.field;
+      }
+      return null;
+    }
+
+    const hasTab = lines.some(l => l.includes('\t'));
+    if (hasTab) {
+      const firstCells = lines[0].split('\t').map(s => s.trim());
+      const headerFields = firstCells.map(matchHeader);
+      const headerHit = headerFields.filter(Boolean).length >= 2;
+      const startIdx = headerHit ? 1 : 0;
+      const defaultOrder = ['name','former','category','platform','dispute','note'];
+      for (let i = startIdx; i < lines.length; i++) {
+        const cells = lines[i].split('\t').map(s => s.trim());
+        if (!cells.some(Boolean)) continue;
+        const item = {};
+        if (headerHit) {
+          cells.forEach((c, idx) => {
+            const f = headerFields[idx];
+            if (f) item[f] = item[f] ? item[f] + '；' + c : c;
+          });
+        } else {
+          cells.forEach((c, idx) => {
+            const f = defaultOrder[idx];
+            if (f) item[f] = c;
+          });
+        }
+        rawItems.push(item);
+      }
+    } else {
+      const kvRe = /^\s*(名称|项目|项目名称|名字|曾用名|原名|旧名|类别|分类|二级类别|所属类别|栏目|细分|具体细分|平台|平台信息|争议|争议内容|雷点|备注|说明)\s*[:：]\s*(.*)$/;
+      let cur = null;
+      let kvHit = false;
+      for (const line of lines) {
+        const m = line.match(kvRe);
+        if (m) {
+          kvHit = true;
+          const key = m[1];
+          const val = m[2].trim();
+          const field = matchHeader(key);
+          if (!field) continue;
+          if (field === 'name' && cur && Object.keys(cur).length > 0) {
+            rawItems.push(cur);
+            cur = {};
+          }
+          if (!cur) cur = {};
+          cur[field] = cur[field] ? cur[field] + '；' + val : val;
+        } else if (cur) {
+          cur.note = cur.note ? cur.note + '\n' + line : line;
+        }
+      }
+      if (cur && Object.keys(cur).length) rawItems.push(cur);
+
+      if (!kvHit) {
+        for (const line of lines) {
+          const parts = line.split(/[|｜]/).map(s => s.trim()).filter(Boolean);
+          if (parts.length >= 2) {
+            rawItems.push({
+              name: parts[0],
+              former: parts[1] || '',
+              category: parts[2] || '',
+              platform: parts[3] || '',
+              dispute: parts[4] || '',
+              note: parts.slice(5).join('；')
+            });
+          } else {
+            let main = line;
+            let platform = '';
+            let dispute = '';
+            const pm = main.match(/(小红书|闲鱼|微店|淘宝|微博)/);
+            if (pm && pm.index > 0) {
+              platform = main.slice(pm.index).trim();
+              main = main.slice(0, pm.index).trim();
+            }
+            const dm = main.match(/(?:争议|雷点|黑名单)[:：]?\s*(.+)$/);
+            if (dm) {
+              dispute = dm[1].trim();
+              main = main.slice(0, dm.index).trim();
+            }
+            rawItems.push({ name: main, platform, dispute, note: '' });
+          }
+        }
+      }
+    }
+
+    function resolveCategories(catRaw, currentCatId) {
+      const ids = [];
+      if (!catRaw || typeof state === 'undefined' || !state) return ids;
+      const tokens = catRaw.split(/[,，、;；|｜\n]+/).map(s => s.trim()).filter(Boolean);
+      const subs = state.subCategories || [];
+      const cats = state.categories || [];
+      for (const tk of tokens) {
+        let matched = false;
+        for (const c of cats) {
+          if (tk.startsWith(c.name)) {
+            const rest = tk.slice(c.name.length).replace(/^[\s\/\-—:：]+/, '').trim();
+            if (rest) {
+              const found = subs.find(s => s.categoryId === c.id && (s.name === rest || rest.includes(s.name) || s.name.includes(rest)));
+              if (found) { ids.push(found.id); matched = true; break; }
+            }
+          }
+        }
+        if (matched) continue;
+        let found = subs.find(s => s.categoryId === currentCatId && s.name === tk)
+                 || subs.find(s => s.name === tk);
+        if (!found) {
+          found = subs.find(s => s.categoryId === currentCatId && (tk.includes(s.name) || s.name.includes(tk)))
+               || subs.find(s => tk.includes(s.name) || s.name.includes(tk));
+        }
+        if (found) ids.push(found.id);
+      }
+      return [...new Set(ids)];
+    }
+
+    function parsePlatforms(raw) {
+      const result = {};
+      plats.forEach(pl => result[pl] = { checked: false, content: '' });
+      const src = String(raw || '').trim();
+      if (!src) return result;
+      const re = /(小红书|闲鱼|微店|淘宝|微博|其他)\s*[:：\-—]?\s*([^;；\n]*(?=(?:小红书|闲鱼|微店|淘宝|微博|其他)\s*[:：\-—]?|$))/g;
+      let m;
+      let any = false;
+      while ((m = re.exec(src)) !== null) {
+        const pl = m[1];
+        const content = (m[2] || '').trim();
+        if (plats.includes(pl)) {
+          result[pl].checked = true;
+          if (content) result[pl].content = content;
+          any = true;
+        }
+      }
+      if (!any) {
+        for (const pl of plats) {
+          if (src.includes(pl)) { result[pl].checked = true; any = true; }
+        }
+      }
+      if (!any && result['其他']) {
+        result['其他'].checked = true;
+        result['其他'].content = src;
+      }
+      return result;
+    }
+
+    function parseDisputes(raw) {
+      const d = { 品控: false, 售后: false, 其他: false, otherText: '', qcSeverity: '', afterSeverity: '' };
+      const list = (typeof DISPUTES !== 'undefined') ? DISPUTES : ['rh','涉政','虾','龟','毛','抄袭','品控','售后','其他'];
+      list.forEach(k => { if (!(k in d)) d[k] = false; });
+      const text = String(raw || '');
+      if (!text.trim()) return d;
+      const noMaoNiang = text.replace(/毛娘/g, '');
+      for (const k of ['rh','涉政','虾','龟']) {
+        if (noMaoNiang.toLowerCase().includes(k.toLowerCase())) d[k] = true;
+      }
+      if (noMaoNiang.includes('毛') && !noMaoNiang.includes('毛发')) d['毛'] = true;
+      if (text.includes('抄袭')) d['抄袭'] = true;
+      for (const k of ['品控','售后']) {
+        if (text.includes(k)) {
+          d[k] = true;
+          const m1 = text.match(new RegExp(k + '\\s*[:：\\-—]?\\s*(轻微|严重|非常严重)'));
+          const m2 = text.match(new RegExp('(轻微|严重|非常严重)\\s*' + k));
+          const sev = (m1 && m1[1]) || (m2 && m2[1]) || '';
+          if (sev) d[k === '品控' ? 'qcSeverity' : 'afterSeverity'] = sev;
+        }
+      }
+      if (text.includes('其他')) {
+        d['其他'] = true;
+        const rest = text.replace(/rh|涉政|虾|龟|毛|抄袭|品控|售后|其他|轻微|严重|非常严重|[:：;；,，、\s\-—]/gi, '');
+        if (rest) d.otherText = rest;
+      }
+      return d;
+    }
+
+    function buildProjectFromRaw(item) {
+      const currentCatId = state && state.settings ? state.settings.activeCategoryId : null;
+      const currentSubId = state && state.settings ? state.settings.activeSubCategoryId : null;
+      const name = String(item.name || '').trim();
+      const formerNames = String(item.former || '').split(/[,，、;；/|｜]+/).map(s => s.trim()).filter(Boolean);
+      const categoryIds = resolveCategories(item.category || '', currentCatId);
+      const platforms = parsePlatforms(item.platform || '');
+      const disputes = parseDisputes(item.dispute || '');
+      let subdivision = String(item.subdivision || '').trim();
+      if (!subdivision && item.category) {
+        const m = String(item.category).match(/其他\s*[-—/：:]\s*(.+)/);
+        if (m) subdivision = m[1].trim();
+      }
+      const p = {
+        id: (typeof uid === 'function') ? uid() : (Date.now().toString(36) + Math.random().toString(36).slice(2,8)),
+        name,
+        formerNames,
+        categoryIds: categoryIds.length ? categoryIds : (currentSubId ? [currentSubId] : []),
+        subdivision,
+        platforms,
+        disputes,
+        note: String(item.note || '').trim(),
+        linkedBrandIds: [],
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        importUpdatedAt: null
+      };
+      if (item.platform && !Object.values(platforms).some(x => x.checked)) {
+        platforms['其他'].checked = true;
+        platforms['其他'].content = String(item.platform).trim();
+      }
+      return p;
+    }
+
+    return rawItems.map(buildProjectFromRaw).filter(p => p.name || p.note || p.formerNames.length || p.subdivision);
+  }
+
+  function openSmartParseModal() {
+    if (typeof state === 'undefined' || !state) {
+      alert('数据尚未加载完成，请稍后再试');
+      return;
+    }
+    const root = document.getElementById('modalRoot');
+    root.innerHTML = `
+      <div class="modal-overlay" id="smartParseOverlay">
+        <div class="modal" style="max-width:52rem">
+          <button class="modal-close" id="closeSmartParse">✕</button>
+          <h2>文段 / 表格识别添加</h2>
+          <div class="muted" style="margin-bottom:0.5rem">
+            可直接粘贴表格复制内容（制表符分隔，推荐带表头：名称、曾用名、类别、细分、平台、争议、备注），或“名称：xxx”键值文段。
+          </div>
+          <div class="form-row">
+            <textarea id="smartParseInput" style="min-height:10rem" placeholder="示例1（表格直接复制）：
+名称	曾用名	类别	细分	平台	争议	备注
+张三	张老三、三哥	BJD/妆师		小红书:abc	rh
+李四		头&体、其他	妆娘	闲鱼:lisi	抄袭、品控-严重	备注
+
+示例2（键值文段）：
+名称：张三
+曾用名：张老三、三哥
+类别：BJD-妆师、COS-毛娘
+平台：小红书 xxx；闲鱼 yyy
+争议：rh、抄袭
+备注：xxx"></textarea>
+          </div>
+          <div style="display:flex;gap:0.5rem;margin-bottom:0.6rem">
+            <button class="normal-btn" id="parsePreviewBtn">识别预览</button>
+            <button class="small-btn" id="clearParseInput">清空</button>
+          </div>
+          <div id="smartParsePreview"></div>
+        </div>
+      </div>
+    `;
+    document.getElementById('closeSmartParse').onclick = () => root.innerHTML = '';
+    document.getElementById('smartParseOverlay').addEventListener('click', e => {
+      if (e.target.id === 'smartParseOverlay') root.innerHTML = '';
+    });
+    document.getElementById('clearParseInput').onclick = () => {
+      document.getElementById('smartParseInput').value = '';
+      document.getElementById('smartParsePreview').innerHTML = '';
+    };
+    document.getElementById('parsePreviewBtn').onclick = () => {
+      const txt = document.getElementById('smartParseInput').value;
+      const parsed = parseSmartText(txt);
+      window._smartParsed = parsed;
+      const box = document.getElementById('smartParsePreview');
+      if (!parsed.length) {
+        box.innerHTML = '<div class="muted">没有识别到项目，请检查格式。</div>';
+        return;
+      }
+      const rows = parsed.map(p => {
+        const catNames = p.categoryIds.map(id => {
+          const s = state.subCategories.find(x => x.id === id);
+          if (!s) return '';
+          const c = state.categories.find(x => x.id === s.categoryId);
+          return (c ? c.name + '/' : '') + s.name;
+        }).filter(Boolean).join('、');
+        const plats = Object.entries(p.platforms).filter(([,v]) => v.checked).map(([k,v]) => k + (v.content ? ':' + v.content : '')).join('；');
+        const dsp = Object.entries(p.disputes).filter(([k,v]) => typeof v === 'boolean' && v).map(([k]) => k).join('、');
+        return `<div class="search-result-item" style="cursor:default;align-items:flex-start">
+          <div>
+            <strong>${esc(p.name || '（无名称）')}</strong>
+            ${p.formerNames.length ? ` <span class="muted">曾用名：${esc(p.formerNames.join('、'))}</span>` : ''}
+            <div class="muted">类别：${esc(catNames || '未匹配（将归入当前类别）')}${p.subdivision ? ' · 细分：' + esc(p.subdivision) : ''}</div>
+            <div class="muted">平台：${esc(plats || '无')} · 争议：${esc(dsp || '无')}${p.note ? ' · 备注：' + esc(p.note) : ''}</div>
+          </div>
+        </div>`;
+      }).join('');
+      box.innerHTML = `<div class="muted" style="margin-bottom:0.4rem">共识别 ${parsed.length} 个项目：</div>${rows}
+        <div style="margin-top:0.7rem"><button class="normal-btn" id="confirmSmartParseBtn">确认添加 ${parsed.length} 个项目</button></div>`;
+      document.getElementById('confirmSmartParseBtn').onclick = async () => {
+        for (const p of window._smartParsed) {
+          state.projects[p.id] = p;
+        }
+        if (typeof saveState === 'function') await saveState();
+        if (typeof renderAll === 'function') renderAll();
+        root.innerHTML = '';
+        if (typeof toast === 'function') toast(`已添加 ${window._smartParsed.length} 个项目`);
+      };
+    };
+  }
+})();
+</script>
 </body>
 </html>
