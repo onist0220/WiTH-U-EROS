@@ -876,6 +876,7 @@ function handleSearchResultClick(projectId) {
 
 /* ================= 项目弹窗 ================= */
 let currentEditingProjectId = null;
+let brandSearchQuery = '';
 
 function defaultProject(subId) {
   const platforms = {};
@@ -914,12 +915,44 @@ function openProjectModal(id) {
   const p = state.projects[id];
   if (!p) return;
   currentEditingProjectId = id;
+  brandSearchQuery = '';
   renderProjectModal();
 }
 
 function closeModal() {
   currentEditingProjectId = null;
   document.getElementById('modalRoot').innerHTML = '';
+}
+
+function getFilteredBrandProjects(p, kw) {
+  const brandProjects = Object.values(state.projects).filter(bp => bp.id !== p.id && isBrandProject(bp));
+  const q = (kw || '').trim();
+  if (!q) return brandProjects;
+  return brandProjects.filter(bp => {
+    const fields = [bp.name || '', ...(bp.formerNames || [])].filter(Boolean);
+    return fields.some(f => similarity(q, f) > 0.5 || f.toLowerCase().includes(q.toLowerCase()));
+  });
+}
+function renderBrandCheckList(p, kw) {
+  const list = getFilteredBrandProjects(p, kw);
+  if (!list.length) return `<span class="muted">${kw.trim() ? '未找到匹配的品牌/娃社项目' : '暂无可选品牌/娃社项目'}</span>`;
+  return list.map(bp => `
+    <label><input type="checkbox" data-brand-check="${bp.id}" ${(p.linkedBrandIds || []).includes(bp.id) ? 'checked' : ''}>${escapeHtml(bp.name || '未命名品牌')}</label>
+  `).join('');
+}
+function bindBrandCheckboxes(container, p) {
+  container.querySelectorAll('[data-brand-check]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const bid = cb.dataset.brandCheck;
+      p.linkedBrandIds = p.linkedBrandIds || [];
+      if (cb.checked) {
+        if (!p.linkedBrandIds.includes(bid)) p.linkedBrandIds.push(bid);
+      } else {
+        p.linkedBrandIds = p.linkedBrandIds.filter(x => x !== bid);
+      }
+      touchProject(p);
+    });
+  });
 }
 
 function getBrandAssociations(brandProjectId) {
@@ -1012,14 +1045,10 @@ function renderProjectModal() {
   // 关联品牌（非娃社&品牌）
   let brandLinkHtml = '';
   if (!isBrandProject(p)) {
-    const brandProjects = Object.values(state.projects).filter(bp => bp.id !== p.id && isBrandProject(bp));
     brandLinkHtml = `<div class="form-row">
       <label class="title-label">是否关联某品牌or娃社</label>
-      <div class="cat-check-list">
-        ${brandProjects.length ? brandProjects.map(bp => `
-          <label><input type="checkbox" data-brand-check="${bp.id}" ${(p.linkedBrandIds || []).includes(bp.id) ? 'checked' : ''}>${escapeHtml(bp.name || '未命名品牌')}</label>
-        `).join('') : '<span class="muted">暂无可选品牌/娃社项目</span>'}
-      </div>
+      <input type="text" id="brandLinkSearchInput" value="${escapeHtml(brandSearchQuery)}" placeholder="输入名称/曾用名搜索品牌或娃社…（模糊匹配）" style="width:100%;margin-bottom:0.4rem">
+      <div class="cat-check-list" id="brandLinkListContainer">${renderBrandCheckList(p, brandSearchQuery)}</div>
     </div>`;
   }
 
@@ -1174,18 +1203,19 @@ function bindProjectModalEvents(id) {
   });
 
   // 关联品牌
-  root.querySelectorAll('[data-brand-check]').forEach(cb => {
-    cb.addEventListener('change', () => {
-      const bid = cb.dataset.brandCheck;
-      p.linkedBrandIds = p.linkedBrandIds || [];
-      if (cb.checked) {
-        if (!p.linkedBrandIds.includes(bid)) p.linkedBrandIds.push(bid);
-      } else {
-        p.linkedBrandIds = p.linkedBrandIds.filter(x => x !== bid);
+  const brandContainer = document.getElementById('brandLinkListContainer');
+  if (brandContainer) bindBrandCheckboxes(brandContainer, p);
+  const brandSearchInput = document.getElementById('brandLinkSearchInput');
+  if (brandSearchInput) {
+    brandSearchInput.addEventListener('input', () => {
+      brandSearchQuery = brandSearchInput.value;
+      const container = document.getElementById('brandLinkListContainer');
+      if (container) {
+        container.innerHTML = renderBrandCheckList(p, brandSearchQuery);
+        bindBrandCheckboxes(container, p);
       }
-      touchProject(p);
     });
-  });
+  }
 
   // 争议
   root.querySelectorAll('[data-dispute-check]').forEach(cb => {
