@@ -331,10 +331,7 @@ const THEMES = [
   { name:'国风2（三色）', colors:['#D5A574','#E1DBCD','#194866'], bg:'#E1DBCD', card:'#D5A574', border:'#194866', primary:'#D5A574', accent:'#194866' },
   { name:'国风3（两色）', colors:['#66363C','#F2EBD9'], bg:'#F2EBD9', card:'#F2EBD9', border:'#66363C', primary:'#F2EBD9', accent:'#66363C' },
   { name:'国风4（两色）', colors:['#494266','#E9E8EF'], bg:'#E9E8EF', card:'#E9E8EF', border:'#494266', primary:'#E9E8EF', accent:'#494266' },
-  { name:'国风5（两色）', colors:['#83667B','#E3D3BB'], bg:'#E3D3BB', card:'#E3D3BB', border:'#83667B', primary:'#E3D3BB', accent:'#83667B' },
-  { name:'国风3·反色', colors:['#F2EBD9','#66363C'], bg:'#66363C', card:'#66363C', border:'#F2EBD9', primary:'#66363C', accent:'#F2EBD9' },
-  { name:'国风4·反色', colors:['#E9E8EF','#494266'], bg:'#494266', card:'#494266', border:'#E9E8EF', primary:'#494266', accent:'#E9E8EF' },
-  { name:'国风5·反色', colors:['#E3D3BB','#83667B'], bg:'#83667B', card:'#83667B', border:'#E3D3BB', primary:'#83667B', accent:'#E3D3BB' }
+  { name:'国风5（两色）', colors:['#83667B','#E3D3BB'], bg:'#E3D3BB', card:'#E3D3BB', border:'#83667B', primary:'#E3D3BB', accent:'#83667B' }
 ];
 
 /* ================= 工具 ================= */
@@ -451,6 +448,7 @@ async function loadState() {
     state = saved;
     state.settings = state.settings || {};
     state.settings.theme = state.settings.theme || 0;
+if (state.settings.theme >= THEMES.length) state.settings.theme = 0;
     state.settings.fontSize = state.settings.fontSize || 'medium';
     state.settings.textColor = state.settings.textColor || 'black';
   } else {
