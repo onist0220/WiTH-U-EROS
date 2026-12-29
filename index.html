@@ -320,10 +320,10 @@ select option { background: var(--card); color: var(--text); }
 /* ================= 常量 ================= */
 const PASSWORD = 'WTHisWatchingU';
 const PLATFORMS = ['小红书','闲鱼','微店','淘宝','微博','其他'];
-const SENSITIVE_RED = ['rh','涉政'];
+const SENSITIVE_RED = ['rh','涉政','D','ZD混养'];
 const SENSITIVE_YELLOW = ['虾','龟','毛'];
 const SENSITIVE_ALL = [...SENSITIVE_RED, ...SENSITIVE_YELLOW];
-const DISPUTES = ['rh','涉政','虾','龟','毛','抄袭','品控','售后','其他'];
+const DISPUTES = ['rh','涉政','D','ZD混养','虾','龟','毛','抄袭','品控','售后','其他'];
 const SEVERITIES = ['轻微','严重','非常严重'];
 
 const THEMES = [
@@ -1917,6 +1917,8 @@ document.getElementById('importFile').addEventListener('change', async e => {
       for (const k of ['rh','涉政','虾','龟']) {
         if (noMaoNiang.toLowerCase().includes(k.toLowerCase())) d[k] = true;
       }
+if (/(^|[^a-zA-Z])D([^a-zA-Z]|$)/.test(noMaoNiang)) d['D'] = true;
+if (/zd混养|zd混/i.test(noMaoNiang)) d['ZD混养'] = true;
       if (noMaoNiang.includes('毛') && !noMaoNiang.includes('毛发')) d['毛'] = true;
       if (text.includes('抄袭')) d['抄袭'] = true;
       for (const k of ['品控','售后']) {
