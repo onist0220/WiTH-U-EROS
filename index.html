@@ -48,13 +48,36 @@ select option { background: var(--card); color: var(--text); }
 /* 顶栏 */
 .topbar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55rem;
   padding: 0.7rem 1rem;
   background: var(--bg);
   border-bottom: 2px solid var(--border);
   position: sticky; top: 0; z-index: 40;
+}
+.topbar-row-1 {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.topbar-row-2 {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.topbar-row-2 .search-box {
+  flex: 0 1 auto;
+  min-width: 240px;
+}
+.table-help-icon:hover {
+  min-width: max-content;
+  padding: 0 0.7rem;
 }
 .brand-wrap { display: flex; align-items: center; gap: 0.5rem; }
 .brand-title { font-size: 1.35rem; font-weight: 700; margin: 0; white-space: nowrap; }
@@ -269,38 +292,48 @@ select option { background: var(--card); color: var(--text); }
   font-weight: 700;
 }
 .toast.show { opacity: 1; }
+.brand-help-icon:hover,
+.table-help-icon:hover {
+  min-width: max-content;
+  padding: 0 0.7rem;
+}
 </style>
 </head>
 <body>
 
 <div class="topbar">
-  <div class="brand-wrap">
+  <div class="brand-wrap topbar-row-1">
     <h1 class="brand-title">WiTH U-EROS</h1>
+    <div class="help-icon table-help-icon" id="tableHelpIcon" title="o_O？→进入在线表格">
+      <span class="q">O_o</span><span class="any">o_O？→进入在线表格</span>
+    </div>
     <div class="help-icon" id="helpIcon" title="ANY idea？">
       <span class="q">?</span><span class="any">ANY idea？</span>
     </div>
   </div>
 
-  <div class="search-box">
-    <input type="text" id="globalSearchInput" placeholder="搜索项目名 / 曾用名 / 备注…">
-    <div class="mode-toggle" id="searchModeToggle">
-      <button data-mode="exact" class="active">精准</button>
-      <button data-mode="fuzzy">模糊</button>
+  <div class="topbar-row-2">
+    <div class="search-box">
+      <input type="text" id="globalSearchInput" placeholder="搜索项目名 / 曾用名 / 备注…">
+      <div class="mode-toggle" id="searchModeToggle">
+        <button data-mode="exact" class="active">精准</button>
+        <button data-mode="fuzzy">模糊</button>
+      </div>
+      <button id="globalSearchBtn">搜索</button>
     </div>
-    <button id="globalSearchBtn">搜索</button>
-  </div>
 
-  <div class="top-controls">
-    <select id="themeSelect" title="主题色"></select>
-    <select id="fontSizeSelect" title="全局字号">
-      <option value="small">小（小四）</option>
-      <option value="medium" selected>中（四号）</option>
-      <option value="large">大（三号）</option>
-    </select>
-    <select id="fontColorSelect" title="字体颜色"></select>
-    <button class="top-btn" id="exportBtn">导出备份</button>
-    <button class="top-btn" id="importBtn">导入备份</button>
-    <input type="file" id="importFile" accept=".zip" style="display:none">
+    <div class="top-controls">
+      <select id="themeSelect" title="主题色"></select>
+      <select id="fontSizeSelect" title="全局字号">
+        <option value="small">小（小四）</option>
+        <option value="medium" selected>中（四号）</option>
+        <option value="large">大（三号）</option>
+      </select>
+      <select id="fontColorSelect" title="字体颜色"></select>
+      <button class="top-btn" id="exportBtn">导出备份</button>
+      <button class="top-btn" id="importBtn">导入备份</button>
+      <input type="file" id="importFile" accept=".zip" style="display:none">
+    </div>
   </div>
 </div>
 
@@ -875,6 +908,7 @@ function handleSearchResultClick(projectId) {
 /* ================= 项目弹窗 ================= */
 let currentEditingProjectId = null;
 let brandSearchQuery = '';
+let brandPanelOpen = false;
 
 function defaultProject(subId) {
   const platforms = {};
@@ -914,6 +948,7 @@ function openProjectModal(id) {
   if (!p) return;
   currentEditingProjectId = id;
   brandSearchQuery = '';
+  brandPanelOpen = false;
   renderProjectModal();
 }
 
@@ -947,6 +982,10 @@ function bindBrandCheckboxes(container, p) {
         if (!p.linkedBrandIds.includes(bid)) p.linkedBrandIds.push(bid);
       } else {
         p.linkedBrandIds = p.linkedBrandIds.filter(x => x !== bid);
+      }
+      const countEl = document.getElementById('brandSelectedCount');
+      if (countEl) {
+        countEl.textContent = p.linkedBrandIds.length ? `已关联 ${p.linkedBrandIds.length} 个` : '';
       }
       touchProject(p);
     });
@@ -1043,10 +1082,20 @@ function renderProjectModal() {
   // 关联品牌（非娃社&品牌）
   let brandLinkHtml = '';
   if (!isBrandProject(p)) {
+    const linkedCount = (p.linkedBrandIds || []).length;
     brandLinkHtml = `<div class="form-row">
       <label class="title-label">是否关联某品牌or娃社</label>
-      <input type="text" id="brandLinkSearchInput" value="${escapeHtml(brandSearchQuery)}" placeholder="输入名称/曾用名搜索品牌或娃社…（模糊匹配）" style="width:100%;margin-bottom:0.4rem">
-      <div class="cat-check-list" id="brandLinkListContainer">${renderBrandCheckList(p, brandSearchQuery)}</div>
+      <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
+        <div class="help-icon brand-help-icon" id="brandToggleIcon" title="点击展开/收起手动勾选">
+          <span class="q">手动勾选？</span>
+          <span class="any">找不到店名？请手动添加后再试(灬ꈍ ꈍ灬)</span>
+        </div>
+        <span class="muted" id="brandSelectedCount">${linkedCount ? `已关联 ${linkedCount} 个` : ''}</span>
+      </div>
+      <div id="brandLinkPanel" style="display:${brandPanelOpen ? 'block' : 'none'};margin-top:0.45rem">
+        <input type="text" id="brandLinkSearchInput" value="${escapeHtml(brandSearchQuery)}" placeholder="输入名称/曾用名搜索品牌或娃社…（模糊匹配）" style="width:100%;margin-bottom:0.4rem">
+        <div class="cat-check-list" id="brandLinkListContainer">${renderBrandCheckList(p, brandSearchQuery)}</div>
+      </div>
     </div>`;
   }
 
@@ -1201,6 +1250,18 @@ function bindProjectModalEvents(id) {
   });
 
   // 关联品牌
+  const brandToggleIcon = document.getElementById('brandToggleIcon');
+  const brandLinkPanel = document.getElementById('brandLinkPanel');
+  if (brandToggleIcon && brandLinkPanel) {
+    brandToggleIcon.addEventListener('click', () => {
+      brandPanelOpen = !brandPanelOpen;
+      brandLinkPanel.style.display = brandPanelOpen ? 'block' : 'none';
+      if (brandPanelOpen) {
+        const inp = document.getElementById('brandLinkSearchInput');
+        if (inp) inp.focus();
+      }
+    });
+  }
   const brandContainer = document.getElementById('brandLinkListContainer');
   if (brandContainer) bindBrandCheckboxes(brandContainer, p);
   const brandSearchInput = document.getElementById('brandLinkSearchInput');
@@ -1317,6 +1378,49 @@ document.getElementById('helpIcon').onclick = () => {
   document.getElementById('msgOverlay').addEventListener('click', e => {
     if (e.target.id === 'msgOverlay') root.innerHTML = '';
   });
+};
+
+document.getElementById('tableHelpIcon').onclick = () => {
+  const root = document.getElementById('modalRoot');
+  function renderPage1() {
+    root.innerHTML = `<div class="modal-overlay" id="tableModalOverlay">
+      <div class="modal" style="max-width:28rem">
+        <button class="modal-close" id="closeTableModal">✕</button>
+        <h2>WTH 的前世</h2>
+        <div style="font-size:0.95rem;line-height:1.75;margin-bottom:1rem">
+          你来到了本网站的前世——WTH终于被失踪的在线表格逼疯了，然而很快这只鸽子又被本网站的自动导入逼疯了。
+        </div>
+        <div style="text-align:right">
+          <button class="normal-btn" id="pullFeatherBtn">（揪羽毛）</button>
+        </div>
+      </div>
+    </div>`;
+    document.getElementById('closeTableModal').onclick = () => root.innerHTML = '';
+    document.getElementById('tableModalOverlay').addEventListener('click', e => {
+      if (e.target.id === 'tableModalOverlay') root.innerHTML = '';
+    });
+    document.getElementById('pullFeatherBtn').onclick = renderPage2;
+  }
+  function renderPage2() {
+    root.innerHTML = `<div class="modal-overlay" id="tableModalOverlay">
+      <div class="modal" style="max-width:32rem">
+        <button class="modal-close" id="closeTableModal">✕</button>
+        <h2>信鸽的声明</h2>
+        <div style="font-size:0.95rem;line-height:1.75;margin-bottom:1rem">
+          <div>由于原表格中信息汇总格式不一致，在导入到本网站时出现了一些识别错误，部分曾用名和平台信息暂未显示，建议多多使用模糊搜索。信鸽已经很努力地在校对了o(╥﹏╥)o</div>
+          <div style="margin-top:0.6rem">若未查询到相关项目，可点击此图标进入原始在线表格进行搜索。同时，表格已开放编辑，欢迎在'补充🎉'子表中留下您的新发现，方便其他用户同步(*^-^)ρ(*╯^╰)</div>
+        </div>
+        <div style="text-align:right">
+          <a class="normal-btn" href="https://www.kdocs.cn/l/coIUsUdodEx7" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">进入表格</a>
+        </div>
+      </div>
+    </div>`;
+    document.getElementById('closeTableModal').onclick = () => root.innerHTML = '';
+    document.getElementById('tableModalOverlay').addEventListener('click', e => {
+      if (e.target.id === 'tableModalOverlay') root.innerHTML = '';
+    });
+  }
+  renderPage1();
 };
 
 document.getElementById('searchModeToggle').addEventListener('click', e => {
