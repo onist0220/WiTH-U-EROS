@@ -91,10 +91,7 @@ select option { background: var(--card); color: var(--text); }
   flex-wrap: wrap;
   width: 100%;
 }
-.table-help-icon:hover {
-  min-width: max-content;
-  padding: 0 0.7rem;
-}
+
 .brand-wrap { display: flex; align-items: center; gap: 0.5rem; }
 .brand-title { font-size: 1.35rem; font-weight: 700; margin: 0; white-space: nowrap; }
 .help-icon {
@@ -105,11 +102,23 @@ select option { background: var(--card); color: var(--text); }
   transition: all .18s;
   overflow: hidden; white-space: nowrap;
 }
-.help-icon:hover { min-width: 6.8rem; background: var(--accent); color: var(--text); }
+.help-icon:hover,
+.brand-help-icon:hover,
+.table-help-icon:hover {
+  min-width: max-content;
+  padding: 0 0.7rem;
+  background: var(--accent);
+  color: #ffffff !important;
+}
 .help-icon .q { display: inline; }
 .help-icon .any { display: none; margin-left: 0.2rem; font-weight: 700; }
 .help-icon:hover .q { display: none; }
 .help-icon:hover .any { display: inline; }
+.help-icon:hover,
+.help-icon:hover .q,
+.help-icon:hover .any {
+  color: #ffffff !important;
+}
 
 .search-box { display: flex; align-items: center; gap: 0.35rem; flex: 1; min-width: 260px; }
 .search-box input {
@@ -127,7 +136,7 @@ select option { background: var(--card); color: var(--text); }
 .top-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .mode-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
 .mode-toggle button { border: none; background: var(--bg); padding: 0.25rem 0.5rem; }
-.mode-toggle button.active { background: var(--accent); color: var(--text); font-weight: 700; }
+.mode-toggle button.active { background: var(--accent); color: #ffffff; font-weight: 700; }
 
 /* 搜索结果 */
 .search-results {
@@ -160,9 +169,10 @@ select option { background: var(--card); color: var(--text); }
   border-radius: 4px;
   cursor: pointer; user-select: none;
 }
-.tab-item.active { background: var(--accent); color: var(--text); border-color: var(--white-border); font-weight: 700; }
+.tab-item.active { background: var(--accent); color: #ffffff; border-color: var(--white-border); font-weight: 700; }
 .tab-item.dragging { opacity: .45; }
 .tab-item .mini-btn { border: none; background: transparent; padding: 0 0.15rem; font-size: 0.78rem; }
+.tab-count { font-size: 9pt; font-weight: normal; color: inherit; }
 .add-tab-btn {
   padding: 0.3rem 0.55rem; border: 1px dashed var(--border);
   background: transparent; border-radius: 4px;
@@ -182,7 +192,7 @@ select option { background: var(--card); color: var(--text); }
   background: var(--card); cursor: pointer; user-select: none;
   font-size: 0.78rem;
 }
-.chip.selected { border-color: var(--white-border); background: var(--accent); font-weight: 700; }
+.chip.selected { border-color: var(--white-border); background: var(--accent); color: #ffffff; font-weight: 700; }
 .small-btn {
   padding: 0.2rem 0.5rem; border: 1px solid var(--border);
   background: var(--card); border-radius: 4px; font-size: 0.78rem;
@@ -296,30 +306,29 @@ select option { background: var(--card); color: var(--text); }
 .modal-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 0.9rem; gap: 0.5rem; flex-wrap: wrap; }
 .danger-btn { background: var(--red); color: #fff; border: 1px solid var(--red); padding: 0.3rem 0.65rem; border-radius: 4px; font-weight: 700; }
 .save-btn, .normal-btn {
-  background: var(--accent); color: var(--text); border: 1px solid var(--border);
+  background: var(--accent); color: #ffffff; border: 1px solid var(--border);
   padding: 0.3rem 0.7rem; border-radius: 4px; font-weight: 700;
 }
 .toast {
   position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%);
-  background: var(--accent); color: var(--text);
+  background: var(--accent); color: #ffffff;
   border: 2px solid var(--white-border);
   padding: 0.45rem 0.9rem; border-radius: 6px; z-index: 200;
   opacity: 0; pointer-events: none; transition: opacity .2s;
   font-weight: 700;
 }
 .toast.show { opacity: 1; }
-.brand-help-icon:hover,
-.table-help-icon:hover {
-  min-width: max-content;
-  padding: 0 0.7rem;
-}
-/* 选中状态统一白色，保证对比度 */
+
+/* 选中与悬停统一白色，保证对比度 */
 .tab-item.active,
 .tab-item.active .mini-btn,
 .mode-toggle button.active,
 .chip.selected,
 .chip.selected .red-bold,
-.chip.selected .yellow-bold {
+.chip.selected .yellow-bold,
+.help-icon:hover,
+.help-icon:hover .q,
+.help-icon:hover .any {
   color: #ffffff !important;
 }
 .tab-item.active .mini-btn:hover {
@@ -468,7 +477,6 @@ async function idbPut(key, val) {
 let state = null;
 let sessionUnlocked = false;
 
-// 临时 UI 状态
 let searchMode = 'exact';
 let lastSearchResult = null;
 let filterLogic = 'OR';
@@ -510,14 +518,13 @@ async function loadState() {
     state = saved;
     state.settings = state.settings || {};
     state.settings.theme = state.settings.theme || 0;
-if (state.settings.theme >= THEMES.length) state.settings.theme = 0;
+    if (state.settings.theme >= THEMES.length) state.settings.theme = 0;
     state.settings.fontSize = state.settings.fontSize || 'medium';
     state.settings.textColor = state.settings.textColor || 'black';
   } else {
     state = createInitialState();
     await saveState();
   }
-  // 修正 active
   if (!state.categories.some(c => c.id === state.settings.activeCategoryId)) {
     state.settings.activeCategoryId = state.categories[0]?.id || null;
   }
@@ -549,6 +556,17 @@ function isBrandProject(p) {
     const s = getSub(cid);
     return s && s.isBrand;
   });
+}
+function countProjectsInCategory(catId) {
+  const subIds = new Set(getSubsByCategory(catId).map(s => s.id));
+  return Object.values(state.projects).filter(p =>
+    (p.categoryIds || []).some(cid => subIds.has(cid))
+  ).length;
+}
+function countProjectsInSub(subId) {
+  return Object.values(state.projects).filter(p =>
+    (p.categoryIds || []).includes(subId)
+  ).length;
 }
 
 /* ================= 主题 / 字号 / 字体颜色 ================= */
@@ -615,28 +633,36 @@ function requirePassword(desc) {
 /* ================= 渲染顶栏与标签 ================= */
 function renderTabs() {
   const el = document.getElementById('categoryTabs');
-  el.innerHTML = state.categories.map((c, idx) => `
-    <div class="tab-item ${c.id === state.settings.activeCategoryId ? 'active' : ''}"
+  el.innerHTML = state.categories.map((c, idx) => {
+    const active = c.id === state.settings.activeCategoryId;
+    const countHtml = active ? `<span class="tab-count">-${countProjectsInCategory(c.id)}项</span>` : '';
+    return `
+    <div class="tab-item ${active ? 'active' : ''}"
          draggable="true" data-cat-id="${c.id}" data-cat-index="${idx}">
-      <span>${escapeHtml(c.name)}</span>
+      <span>${escapeHtml(c.name)}${countHtml}</span>
       <button class="mini-btn" data-cat-rename="${c.id}" title="重命名">✎</button>
       <button class="mini-btn" data-cat-delete="${c.id}" title="删除">✕</button>
     </div>
-  `).join('') + `<button class="add-tab-btn" id="addCategoryBtn">＋ 大类</button>`;
+  `;
+  }).join('') + `<button class="add-tab-btn" id="addCategoryBtn">＋ 大类</button>`;
   bindDrag('categoryTabs', 'cat');
 }
 
 function renderSubTabs() {
   const el = document.getElementById('subCategoryTabs');
   const subs = getSubsByCategory(state.settings.activeCategoryId);
-  el.innerHTML = subs.map((s, idx) => `
-    <div class="tab-item ${s.id === state.settings.activeSubCategoryId ? 'active' : ''}"
+  el.innerHTML = subs.map((s, idx) => {
+    const active = s.id === state.settings.activeSubCategoryId;
+    const countHtml = active ? `<span class="tab-count">-${countProjectsInSub(s.id)}项</span>` : '';
+    return `
+    <div class="tab-item ${active ? 'active' : ''}"
          draggable="true" data-sub-id="${s.id}" data-sub-index="${idx}">
-      <span>${escapeHtml(s.name)}</span>
+      <span>${escapeHtml(s.name)}${countHtml}</span>
       <button class="mini-btn" data-sub-rename="${s.id}" title="重命名">✎</button>
       <button class="mini-btn" data-sub-delete="${s.id}" title="删除">✕</button>
     </div>
-  `).join('') + `<button class="add-tab-btn" id="addSubCategoryBtn">＋ 类别</button>`;
+  `;
+  }).join('') + `<button class="add-tab-btn" id="addSubCategoryBtn">＋ 类别</button>`;
   bindDrag('subCategoryTabs', 'sub');
 }
 
@@ -1039,19 +1065,17 @@ function renderProjectModal() {
   if (!p) { closeModal(); return; }
   const root = document.getElementById('modalRoot');
 
-  // 蓝色提示
   let blueHtml = '';
   if (isBrandProject(p)) {
     const assoc = getBrandAssociations(p.id);
     if (assoc.length > 0) {
       const lines = assoc.map(({project, catNames}) =>
-        `该项目与[${catNames.join('、') || '未知类别'}]下[${escapeHtml(project.name || '未命名')}]疑似存在历史关联，请二次确认`
+        `该项目与[${catNames.join('、') || '未知类别'}]下[${project.name || '未命名'}]疑似存在历史关联，请二次确认`
       );
       blueHtml = `<div class="blue-warning">${lines.map(escapeHtml).join('<br>')}</div>`;
     }
   }
 
-  // 类别多选
   const catCheckHtml = state.categories.map(cat => {
     const subs = getSubsByCategory(cat.id);
     if (!subs.length) return '';
@@ -1064,7 +1088,6 @@ function renderProjectModal() {
     </div>`;
   }).join('');
 
-  // 曾用名
   const formerHtml = (p.formerNames || []).map((fn, i) => `
     <div class="former-row">
       <input type="text" data-former-input="${i}" value="${escapeHtml(fn)}" placeholder="曾用名">
@@ -1072,7 +1095,6 @@ function renderProjectModal() {
     </div>
   `).join('');
 
-  // 平台
   const platformHtml = PLATFORMS.map(pl => {
     const item = p.platforms[pl] || { checked: false, content: '' };
     return `<div style="margin-bottom:0.35rem">
@@ -1084,7 +1106,6 @@ function renderProjectModal() {
     </div>`;
   }).join('');
 
-  // 争议
   const disputeHtml = `
     <div class="checkbox-line">
       ${DISPUTES.map(d => {
@@ -1108,7 +1129,6 @@ function renderProjectModal() {
     ${p.disputes.其他 ? `<input type="text" class="sub-input" id="disputeOtherInput" value="${escapeHtml(p.disputes.otherText || '')}" placeholder="争议·其他内容">` : ''}
   `;
 
-  // 关联品牌（非娃社&品牌）
   let brandLinkHtml = '';
   if (!isBrandProject(p)) {
     const linkedCount = (p.linkedBrandIds || []).length;
@@ -1218,7 +1238,6 @@ function bindProjectModalEvents(id) {
     touchProject(p);
   });
 
-  // 所属类别
   root.querySelectorAll('[data-cat-check]').forEach(cb => {
     cb.addEventListener('change', () => {
       const cid = cb.dataset.catCheck;
@@ -1234,7 +1253,6 @@ function bindProjectModalEvents(id) {
     });
   });
 
-  // 曾用名
   document.getElementById('addFormerBtn').onclick = () => {
     p.formerNames = p.formerNames || [];
     p.formerNames.push('');
@@ -1257,14 +1275,13 @@ function bindProjectModalEvents(id) {
     };
   });
 
-  // 平台
   root.querySelectorAll('[data-platform-check]').forEach(cb => {
     cb.addEventListener('change', () => {
       const pl = cb.dataset.platformCheck;
       if (!p.platforms) p.platforms = {};
       if (!p.platforms[pl]) p.platforms[pl] = { checked: false, content: '' };
       p.platforms[pl].checked = cb.checked;
-      if (!cb.checked) p.platforms[pl].content = ''; // 取消勾选后内容删除
+      if (!cb.checked) p.platforms[pl].content = '';
       touchProject(p);
       renderProjectModal();
       renderAll();
@@ -1278,7 +1295,6 @@ function bindProjectModalEvents(id) {
     });
   });
 
-  // 关联品牌
   const brandToggleIcon = document.getElementById('brandToggleIcon');
   const brandLinkPanel = document.getElementById('brandLinkPanel');
   if (brandToggleIcon && brandLinkPanel) {
@@ -1305,12 +1321,10 @@ function bindProjectModalEvents(id) {
     });
   }
 
-  // 争议
   root.querySelectorAll('[data-dispute-check]').forEach(cb => {
     cb.addEventListener('change', () => {
       const d = cb.dataset.disputeCheck;
       if (SENSITIVE_ALL.includes(d) && p.disputes[d] && !cb.checked) {
-        // 取消红黄敏感项需密码
         if (!requirePassword('取消红黄敏感争议项')) {
           cb.checked = true;
           return;
@@ -1339,7 +1353,6 @@ function bindProjectModalEvents(id) {
     });
   }
 
-  // 保存 / 删除
   document.getElementById('saveProjectBtn').onclick = () => {
     touchProject(p);
     renderAll();
@@ -1479,18 +1492,15 @@ document.getElementById('fontColorSelect').addEventListener('change', async e =>
   applyTheme();
 });
 
-// 全局点击委托
 document.addEventListener('click', async e => {
   const t = e.target;
 
-  // 搜索结果
   const searchItem = t.closest('[data-search-project]');
   if (searchItem) {
     handleSearchResultClick(searchItem.dataset.searchProject);
     return;
   }
 
-  // 大类切换
   const catTab = t.closest('[data-cat-id]');
   if (catTab && !t.closest('[data-cat-rename]') && !t.closest('[data-cat-delete]')) {
     state.settings.activeCategoryId = catTab.dataset.catId;
@@ -1503,7 +1513,6 @@ document.addEventListener('click', async e => {
     renderAll();
     return;
   }
-  // 大类重命名
   const catRename = t.closest('[data-cat-rename]');
   if (catRename) {
     e.stopPropagation();
@@ -1516,7 +1525,6 @@ document.addEventListener('click', async e => {
     }
     return;
   }
-  // 大类删除（需密码）
   const catDelete = t.closest('[data-cat-delete]');
   if (catDelete) {
     e.stopPropagation();
@@ -1525,7 +1533,6 @@ document.addEventListener('click', async e => {
     const c = getCat(cid);
     if (!confirm(`确定删除大类「${c.name}」及其下所有二级类别关联吗？`)) return;
     const subIds = getSubsByCategory(cid).map(s => s.id);
-    // 移除关联项目里的这些类别；若项目无其他类别则删除
     Object.values(state.projects).forEach(p => {
       p.categoryIds = (p.categoryIds || []).filter(x => !subIds.includes(x));
     });
@@ -1546,7 +1553,6 @@ document.addEventListener('click', async e => {
     return;
   }
 
-  // 二级类别切换
   const subTab = t.closest('[data-sub-id]');
   if (subTab && !t.closest('[data-sub-rename]') && !t.closest('[data-sub-delete]')) {
     state.settings.activeSubCategoryId = subTab.dataset.subId;
@@ -1557,7 +1563,6 @@ document.addEventListener('click', async e => {
     renderAll();
     return;
   }
-  // 二级类别重命名
   const subRename = t.closest('[data-sub-rename]');
   if (subRename) {
     e.stopPropagation();
@@ -1570,7 +1575,6 @@ document.addEventListener('click', async e => {
     }
     return;
   }
-  // 二级类别删除（需密码）
   const subDelete = t.closest('[data-sub-delete]');
   if (subDelete) {
     e.stopPropagation();
@@ -1594,11 +1598,9 @@ document.addEventListener('click', async e => {
     return;
   }
 
-  // 添加大类/类别
   if (t.id === 'addCategoryBtn') { await addCategory(); return; }
   if (t.id === 'addSubCategoryBtn') { await addSubCategory(); return; }
 
-  // 筛选 chip
   const pChip = t.closest('[data-platform-chip]');
   if (pChip) {
     const pl = pChip.dataset.platformChip;
@@ -1648,22 +1650,16 @@ document.addEventListener('click', async e => {
     return;
   }
 
-  // 打开项目
   const openPrj = t.closest('[data-open-project]');
   if (openPrj) {
     openProjectModal(openPrj.dataset.openProject);
     return;
   }
 
-  // 导入导出
   if (t.id === 'exportBtn') { await exportBackup(); return; }
   if (t.id === 'importBtn') { document.getElementById('importFile').click(); return; }
 });
 
-document.getElementById('platformKeywordInput')?.addEventListener('input', e => {
-  platformKeyword = e.target.value;
-  renderContent();
-});
 document.addEventListener('input', e => {
   if (e.target.id === 'platformKeywordInput') {
     platformKeyword = e.target.value;
@@ -1705,14 +1701,12 @@ async function exportBackup(silent = false) {
 }
 
 function mergeProjectFields(localP, importP) {
-  // 数组并集
   const union = (a, b) => [...new Set([...(a || []), ...(b || [])].filter(Boolean))];
   localP.formerNames = union(localP.formerNames, importP.formerNames);
   localP.categoryIds = union(localP.categoryIds, importP.categoryIds);
   localP.linkedBrandIds = union(localP.linkedBrandIds, importP.linkedBrandIds);
 
   const localNewer = (localP.updatedAt || 0) >= (importP.updatedAt || 0);
-  // 标量：空取非空；冲突取最新
   const pickScalar = (a, b) => {
     const aEmpty = a === undefined || a === null || a === '';
     const bEmpty = b === undefined || b === null || b === '';
@@ -1726,7 +1720,6 @@ function mergeProjectFields(localP, importP) {
   localP.subdivision = pickScalar(localP.subdivision, importP.subdivision);
   localP.note = pickScalar(localP.note, importP.note);
 
-  // 平台
   localP.platforms = localP.platforms || {};
   PLATFORMS.forEach(pl => {
     const a = localP.platforms[pl] || { checked: false, content: '' };
@@ -1737,7 +1730,6 @@ function mergeProjectFields(localP, importP) {
     };
   });
 
-  // 争议
   localP.disputes = localP.disputes || {};
   DISPUTES.forEach(d => {
     localP.disputes[d] = !!(localP.disputes[d] || (importP.disputes && importP.disputes[d]));
@@ -1757,15 +1749,13 @@ async function importBackup(file) {
       throw new Error('data.json 格式不正确');
     }
 
-    // 询问是否先导出当前备份
     if (confirm('导入前是否先导出当前备份？')) {
       await exportBackup(true);
       toast('已导出当前备份');
     }
     if (!confirm('确认导入并合并数据吗？重复项将进行字段级合并。')) return;
 
-    // 1. 合并大类（按名称）
-    const catMap = new Map(); // 导入旧id -> 本地id
+    const catMap = new Map();
     data.categories.forEach(ic => {
       let local = state.categories.find(c => c.name === ic.name);
       if (!local) {
@@ -1775,7 +1765,6 @@ async function importBackup(file) {
       catMap.set(ic.id, local.id);
     });
 
-    // 2. 合并二级类别（按 categoryId + name）
     const subMap = new Map();
     data.subCategories.forEach(is => {
       const newCatId = catMap.get(is.categoryId) || state.categories[0]?.id;
@@ -1789,12 +1778,9 @@ async function importBackup(file) {
       subMap.set(is.id, local.id);
     });
 
-    // 3. 合并项目
     const importedProjects = Object.values(data.projects);
     for (const ip of importedProjects) {
-      // 映射导入的类别
       const mappedCats = [...new Set((ip.categoryIds || []).map(cid => subMap.get(cid)).filter(Boolean))];
-      // 按同一二级类别下同名找重复
       let matchedLocal = null;
       let matchedSubId = null;
       for (const cid of mappedCats) {
@@ -1803,22 +1789,18 @@ async function importBackup(file) {
         );
         if (found) { matchedLocal = found; matchedSubId = cid; break; }
       }
-      // 也检查本地已有项目跨类别同名？规则是同一二级类别下同名
       if (matchedLocal) {
         const subName = getSub(matchedSubId)?.name || '';
-        // 每个重复项两次确认
         if (!confirm(`发现重复项：类别「${subName}」下项目「${ip.name || '未命名'}」，是否合并？`)) {
           continue;
         }
         if (!confirm(`再次确认：合并「${ip.name || '未命名'}」将并集不同字段并保留最后修改时间最新的内容，确定吗？`)) {
           continue;
         }
-        // 复制导入对象（映射类别id）
         const mappedImport = JSON.parse(JSON.stringify(ip));
         mappedImport.categoryIds = mappedCats;
         mappedImport.linkedBrandIds = (ip.linkedBrandIds || [])
           .map(bid => {
-            // 品牌id也可能需要映射？先尝试直接id，否则按名称找
             if (state.projects[bid]) return bid;
             const oldBrand = data.projects[bid];
             if (!oldBrand) return null;
@@ -1830,12 +1812,10 @@ async function importBackup(file) {
         matchedLocal.updatedAt = Date.now();
         matchedLocal.importUpdatedAt = Date.now();
       } else {
-        // 作为新项目导入
         const newId = state.projects[ip.id] ? uid() : ip.id;
         const np = JSON.parse(JSON.stringify(ip));
         np.id = newId;
         np.categoryIds = mappedCats;
-        // 确保平台结构完整
         np.platforms = np.platforms || {};
         PLATFORMS.forEach(pl => {
           if (!np.platforms[pl]) np.platforms[pl] = { checked: false, content: '' };
@@ -1845,7 +1825,6 @@ async function importBackup(file) {
         np.updatedAt = np.updatedAt || Date.now();
         np.createdAt = np.createdAt || np.updatedAt;
         state.projects[newId] = np;
-        // 品牌关联映射
         np.linkedBrandIds = (np.linkedBrandIds || []).map(bid => {
           if (state.projects[bid]) return bid;
           const oldBrand = data.projects[bid];
@@ -1856,7 +1835,6 @@ async function importBackup(file) {
       }
     }
 
-    // 品牌关联二次修正：若导入项目之前因顺序找不到品牌，按名称补
     Object.values(state.projects).forEach(p => {
       p.linkedBrandIds = (p.linkedBrandIds || []).filter(bid => state.projects[bid]);
     });
@@ -2070,7 +2048,7 @@ document.getElementById('importFile').addEventListener('change', async e => {
 
     function parseDisputes(raw) {
       const d = { 品控: false, 售后: false, 其他: false, otherText: '', qcSeverity: '', afterSeverity: '' };
-      const list = (typeof DISPUTES !== 'undefined') ? DISPUTES : ['rh','涉政','虾','龟','毛','抄袭','品控','售后','其他'];
+      const list = (typeof DISPUTES !== 'undefined') ? DISPUTES : ['rh','涉政','D','ZD混养','虾','龟','毛','抄袭','品控','售后','其他'];
       list.forEach(k => { if (!(k in d)) d[k] = false; });
       const text = String(raw || '');
       if (!text.trim()) return d;
@@ -2078,8 +2056,8 @@ document.getElementById('importFile').addEventListener('change', async e => {
       for (const k of ['rh','涉政','虾','龟']) {
         if (noMaoNiang.toLowerCase().includes(k.toLowerCase())) d[k] = true;
       }
-if (/(^|[^a-zA-Z])D([^a-zA-Z]|$)/.test(noMaoNiang)) d['D'] = true;
-if (/zd混养|zd混/i.test(noMaoNiang)) d['ZD混养'] = true;
+      if (/(^|[^a-zA-Z])D([^a-zA-Z]|$)/.test(noMaoNiang)) d['D'] = true;
+      if (/zd混养|zd混/i.test(noMaoNiang)) d['ZD混养'] = true;
       if (noMaoNiang.includes('毛') && !noMaoNiang.includes('毛发')) d['毛'] = true;
       if (text.includes('抄袭')) d['抄袭'] = true;
       for (const k of ['品控','售后']) {
@@ -2093,7 +2071,7 @@ if (/zd混养|zd混/i.test(noMaoNiang)) d['ZD混养'] = true;
       }
       if (text.includes('其他')) {
         d['其他'] = true;
-        const rest = text.replace(/rh|涉政|虾|龟|毛|抄袭|品控|售后|其他|轻微|严重|非常严重|[:：;；,，、\s\-—]/gi, '');
+        const rest = text.replace(/rh|涉政|zd混养|虾|龟|毛|抄袭|品控|售后|其他|轻微|严重|非常严重|[:：;；,，、\s\-—]/gi, '');
         if (rest) d.otherText = rest;
       }
       return d;
