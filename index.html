@@ -297,45 +297,68 @@ select option { background: var(--card); color: var(--text); }
   min-width: max-content;
   padding: 0 0.7rem;
 }
+/* 选中状态统一白色，保证对比度 */
+.tab-item.active,
+.tab-item.active .mini-btn,
+.mode-toggle button.active,
+.chip.selected,
+.chip.selected .red-bold,
+.chip.selected .yellow-bold {
+  color: #ffffff !important;
+}
+.tab-item.active .mini-btn:hover {
+  color: #ffffff !important;
+  opacity: 0.85;
+}
 </style>
 </head>
 <body>
 
-<div class="topbar">
-  <div class="brand-wrap topbar-row-1">
-    <h1 class="brand-title">WiTH U-EROS</h1>
-    <div class="help-icon table-help-icon" id="tableHelpIcon" title="o_O？→进入在线表格">
-      <span class="q">O_o</span><span class="any">o_O？→进入在线表格</span>
-    </div>
-    <div class="help-icon" id="helpIcon" title="ANY idea？">
-      <span class="q">?</span><span class="any">ANY idea？</span>
-    </div>
-  </div>
-
-  <div class="topbar-row-2">
-    <div class="search-box">
-      <input type="text" id="globalSearchInput" placeholder="搜索项目名 / 曾用名 / 备注…">
-      <div class="mode-toggle" id="searchModeToggle">
-        <button data-mode="exact" class="active">精准</button>
-        <button data-mode="fuzzy">模糊</button>
-      </div>
-      <button id="globalSearchBtn">搜索</button>
-    </div>
-
-    <div class="top-controls">
-      <select id="themeSelect" title="主题色"></select>
-      <select id="fontSizeSelect" title="全局字号">
-        <option value="small">小（小四）</option>
-        <option value="medium" selected>中（四号）</option>
-        <option value="large">大（三号）</option>
-      </select>
-      <select id="fontColorSelect" title="字体颜色"></select>
-      <button class="top-btn" id="exportBtn">导出备份</button>
-      <button class="top-btn" id="importBtn">导入备份</button>
-      <input type="file" id="importFile" accept=".zip" style="display:none">
-    </div>
-  </div>
-</div>
+.topbar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.45rem;
+  padding: 0.6rem 1rem;
+  background: var(--bg);
+  border-bottom: 2px solid var(--border);
+  position: sticky; top: 0; z-index: 40;
+}
+.topbar-row-1 {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  flex-wrap: nowrap;
+  width: 100%;
+}
+.topbar-row-1 .brand-title {
+  flex-shrink: 0;
+}
+.topbar-row-1 .search-box {
+  margin-left: auto;
+  flex: 0 1 210px;
+  width: 210px;
+  min-width: 110px;
+  max-width: 230px;
+}
+.topbar-row-1 .search-box input {
+  min-width: 0;
+  width: 100%;
+}
+.topbar-row-1 .search-box button {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 0.25rem 0.45rem;
+}
+.topbar-row-2 {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  width: 100%;
+}
 
 <div id="searchPanel"></div>
 
