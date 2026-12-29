@@ -1006,11 +1006,12 @@ function findDuplicateGroups(subId) {
   });
 
   const groups = [...groupsMap.values()].filter(g => g.length > 1);
+  // 每组按创建时间降序：最新创建在前（保留），较旧在后（清除）
   groups.forEach(g => {
     g.sort((a, b) => {
       const ta = a.createdAt || a.updatedAt || 0;
       const tb = b.createdAt || b.updatedAt || 0;
-      if (ta !== tb) return ta - tb;
+      if (tb !== ta) return tb - ta;
       return String(a.id).localeCompare(String(b.id));
     });
   });
@@ -1071,17 +1072,17 @@ function openDupScanModal() {
     groupHtml += `<div style="margin-bottom:0.8rem;padding:0.5rem;border:1px solid var(--border);border-radius:4px;background:var(--bg)">
       <div style="font-weight:700;margin-bottom:0.35rem">第 ${gi + 1} 组（${g.length} 项）</div>
       ${g.map((p, idx) => {
-        const isNewer = idx > 0;
+        const isOlder = idx > 0;
         const former = (p.formerNames || []).filter(Boolean).join('、');
         const timeStr = formatTime(p.createdAt || p.updatedAt || 0);
         const sens = hasSensitive(p) ? ' · <span class="red-bold">含敏感项</span>' : '';
         return `<label style="display:flex;align-items:flex-start;gap:0.45rem;padding:0.3rem 0;cursor:pointer">
-          <input type="checkbox" class="dup-check" data-dup-id="${p.id}" ${isNewer ? 'checked' : ''}>
+          <input type="checkbox" class="dup-check" data-dup-id="${p.id}" ${isOlder ? 'checked' : ''}>
           <span>
             <strong>${escapeHtml(p.name || '（未命名）')}</strong>
             ${former ? `<span class="muted">（曾用名：${escapeHtml(former)}）</span>` : ''}
             <span class="muted"> · 创建时间：${timeStr}</span>
-            ${isNewer ? ' · <span class="red-bold">较新（可清除）</span>' : ' · <span class="yellow-bold">最早创建（保留）</span>'}
+            ${isOlder ? ' · <span class="red-bold">较旧（可清除）</span>' : ' · <span class="yellow-bold">最新创建（保留）</span>'}
             ${sens}
           </span>
         </label>`;
@@ -1095,11 +1096,11 @@ function openDupScanModal() {
         <button class="modal-close" id="closeDupModal">✕</button>
         <h2>重复项扫描 - ${escapeHtml(sub.name)}</h2>
         <div class="muted" style="margin-bottom:0.6rem">
-          共发现 ${groups.length} 组重复项。默认已勾选每组中创建时间较新的项，可手动调整后删除。
+          共发现 ${groups.length} 组重复项。默认已勾选每组中创建时间较旧的项，可手动调整后删除。
         </div>
         <div style="margin-bottom:0.7rem;display:flex;gap:0.5rem;flex-wrap:wrap">
           <button class="normal-btn" id="dupDeleteSelectedBtn">删除选中项</button>
-          <button class="danger-btn" id="dupAutoCleanBtn">自动清除较新重复项</button>
+          <button class="danger-btn" id="dupAutoCleanBtn">自动清除较旧重复项</button>
         </div>
         ${groupHtml}
       </div>
@@ -1128,11 +1129,11 @@ function openDupScanModal() {
         if (idx > 0) ids.push(p.id);
       });
     });
-    if (!ids.length) { alert('没有可自动清除的较新重复项'); return; }
-    if (!confirm(`确定自动清除每组中创建时间较新的重复项吗？将删除 ${ids.length} 项，每组保留最早创建的一项。`)) return;
+    if (!ids.length) { alert('没有可自动清除的较旧重复项'); return; }
+    if (!confirm(`确定自动清除每组中创建时间较旧的重复项吗？将删除 ${ids.length} 项，每组保留最新创建的一项。`)) return;
     if (removeProjectsByIds(ids)) {
       root.innerHTML = '';
-      toast(`已自动清除 ${ids.length} 个较新重复项`);
+      toast(`已自动清除 ${ids.length} 个较旧重复项`);
     }
   };
 }
@@ -2235,7 +2236,15 @@ document.getElementById('importFile').addEventListener('change', async e => {
       for (const k of ['rh','涉政','虾','龟']) {
         if (noMaoNiang.toLowerCase().includes(k.toLowerCase())) d[k] = true;
       }
-      if (/(^|[^a-zA-Z])D([^a-zA-Z]|$)/.test(noMaoNiang)) d['D'] = true;
+      // 出现 沾d、粘d、涉d、d商、d头、(d)、|d| 等 → 勾选 D（排除 2d、mjd、bjd、td、rd 等英文/数字组合）
+      if (/(^|[^a-zA-Z0-9])d([^a-zA-Z0-9]|$)/i.test(noMaoNiang)) d['D'] = true;
+      // 出现 rd（沾rd/粘rd 等）→ 勾选 虾、毛、龟
+      if (/(^|[^a-zA-Z0-9])rd([^a-zA-Z0-9]|$)/i.test(noMaoNiang)) {
+        d['虾'] = true;
+        d['毛'] = true;
+        d['龟'] = true;
+      }
+      // 出现 zd混 → 勾选 ZD混养
       if (/zd混养|zd混/i.test(noMaoNiang)) d['ZD混养'] = true;
       if (noMaoNiang.includes('毛') && !noMaoNiang.includes('毛发')) d['毛'] = true;
       if (text.includes('抄袭')) d['抄袭'] = true;
